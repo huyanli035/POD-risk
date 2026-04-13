@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老年髋部骨折患者术后谵妄风险计算器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Microsoft YaHei", Arial, sans-serif; max-width: 1200px; margin: 30px auto; padding: 20px; background-color: #f0f5f9; }
+        .container { background: white; border-radius: 24px; padding: 25px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+        h2 { color: #1e4663; border-left: 5px solid #2c7da0; padding-left: 15px; margin-bottom: 15px; }
+        .desc { background: #eef3fc; padding: 12px 18px; border-radius: 12px; margin-bottom: 25px; line-height: 1.6; font-size: 14px; }
+        .flex-row { display: flex; flex-wrap: wrap; gap: 30px; justify-content: space-between; }
+        .col { flex: 1; min-width: 280px; }
+        .input-group { margin: 15px 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        label { width: 240px; font-size: 14px; font-weight: 500; color: #1f3b4c; }
+        input { padding: 8px 12px; width: 200px; border: 1px solid #bbb; border-radius: 8px; font-size: 14px; }
+        input:focus { outline: none; border-color: #2c7da0; }
+        .hint { font-size: 11px; background: #eef2f7; padding: 2px 8px; border-radius: 20px; color: #2c5a74; white-space: nowrap; }
+        button { background: #2c7da0; color: white; border: none; padding: 10px 28px; font-size: 16px; border-radius: 40px; cursor: pointer; margin-top: 20px; font-weight: bold; }
+        button:hover { background: #1f6392; }
+        #result { margin-top: 30px; padding: 20px; background: #fefefe; border-radius: 20px; border: 1px solid #dce5ec; }
+        .prob { font-size: 26px; font-weight: bold; margin-bottom: 8px; }
+        .level { font-size: 18px; font-weight: 600; margin-bottom: 15px; }
+        .note { font-size: 12px; color: #6c7a89; background: #f9fbfd; padding: 10px; border-radius: 14px; margin-top: 12px; }
+        .detail-status { background: #f4f9fe; border-radius: 16px; padding: 10px 14px; margin: 15px 0 8px; font-size: 12px; line-height: 1.5; color: #1e4663; }
+        @media (max-width: 700px) { label { width: 100%; } input { width: 100%; } .hint { white-space: normal; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>🦴 老年髋部骨折患者术后谵妄风险计算器</h2>
+    <p class="desc">📌 适用于年龄≥60岁行手术治疗的老年髋部骨折患者术后谵妄风险筛查。<br>
+    ✨ <strong>填写规则</strong>：年龄、ASA分级、高钠血症、血红蛋白浓度、白蛋白浓度均以原值输入；术中低氧血症、术中低血压、转入ICU、术中输血依据“是”为1，“否”为0填写</p>
+    <div class="flex-row">
+        <div class="col">
+            <div class="input-group"><label>年龄（岁）：</label><input type="number" id="age" step="any" value="78" placeholder="≥60岁"></div>
+            <div class="input-group"><label>术中低血压：</label><input type="number" id="intraop_hypo" step="any" value="0" placeholder="0或1"></div>
+            <div class="input-group"><label>ASA分级：</label><input type="number" id="asa" min="1" max="5" step="1" value="2"><span class="hint"></span></div>
+            <div class="input-group"><label>CCI评分：</label><input type="number" id="cci" step="any" value="2" placeholder="查尔森共病指数"></div>
+            <div class="input-group"><label>转入ICU：</label><input type="number" id="post_icu" step="any" value="0"></div>
+            <div class="input-group"><label>手术时长（小时）：</label><input type="number" id="op_duration" step="any" value="1.8" placeholder="小时"></div>
+            <div class="input-group"><label>术中低氧血症：</label><input type="number" id="intraop_hypoxia" step="any" value="0"></div>
+        </div>
+        <div class="col">
+            <div class="input-group"><label>术前等待时长（天）：</label><input type="number" id="preop_wait" step="any" value="1.5" placeholder="天数"></div>
+            <div class="input-group"><label>术中出血量（ml）：</label><input type="number" id="blood_loss" step="any" value="280" placeholder="毫升"></div>
+            <div class="input-group"><label>血钠浓度（mmol/L）：</label><input type="number" id="sodium" step="any" value="140" placeholder="正常135-145"><span class="hint"></span></div>
+            <div class="input-group"><label>血红蛋白浓度（g/L）：</label><input type="number" id="hb" step="any" value="128" placeholder="正常110-160"><span class="hint"></span></div>
+            <div class="input-group"><label>白蛋白浓度（g/L）：</label><input type="number" id="alb" step="any" value="42" placeholder="正常35-55"><span class="hint"></span></div>
+            <div class="input-group"><label>术中输血：</label><input type="number" id="intraop_transfusion" step="any" value="0"></div>
+        </div>
+    </div>
+    <div style="text-align:center;"><button id="calcBtn">📊 计算POD风险概率</button></div>
+    <div id="result">
+        <div class="note">✨ 填写完整临床数据后点击按钮，获取预测概率及风险等级。</div>
+    </div>
+</div>
+<script>
+    (function() {
+        var calcBtn = document.getElementById("calcBtn");
+        var resultDiv = document.getElementById("result");
+        function getFloat(id, defaultValue) {
+            var element = document.getElementById(id);
+            if (!element) return defaultValue;
+            var v = parseFloat(element.value);
+            return isNaN(v) ? defaultValue : v;
+        }
+        function computeRisk() {
+            var age = getFloat("age", 0);
+            var intraop_hypo_raw = getFloat("intraop_hypo", 0);
+            var asa_val = getFloat("asa", 1);
+            var cci = getFloat("cci", 0);
+            var post_icu_raw = getFloat("post_icu", 0);
+            var op_duration = getFloat("op_duration", 0);
+            var intraop_hypoxia_raw = getFloat("intraop_hypoxia", 0);
+            var preop_wait = getFloat("preop_wait", 0);
+            var blood_loss = getFloat("blood_loss", 0);
+            var sodium = getFloat("sodium", 140);
+            var hb_val = getFloat("hb", 130);
+            var alb_val = getFloat("alb", 42);
+            var intraop_transfusion_raw = getFloat("intraop_transfusion", 0);
+            var asa_bin = (asa_val > 3) ? 1 : 0;
+            var hypernatremia = (sodium > 145) ? 1 : 0;
+            var hb_flag = (hb_val >= 110 && hb_val <= 160) ? 0 : 1;
+            var alb_flag = (alb_val >= 35 && alb_val <= 55) ? 0 : 1;
+            var binIntraopHypo = (intraop_hypo_raw > 0.5) ? 1 : 0;
+            var binPostICU = (post_icu_raw > 0.5) ? 1 : 0;
+            var binHypoxia = (intraop_hypoxia_raw > 0.5) ? 1 : 0;
+            var binTransfusion = (intraop_transfusion_raw > 0.5) ? 1 : 0;
+            var validAge = (age < 0) ? 0 : age;
+            var validCci = (cci < 0) ? 0 : cci;
+            var validOpDur = (op_duration < 0) ? 0 : op_duration;
+            var validPreWait = (preop_wait < 0) ? 0 : preop_wait;
+            var validBloodLoss = (blood_loss < 0) ? 0 : blood_loss;
+            var MAX_TOTAL = 827.35;
+            var total = validAge * 0.78 + binIntraopHypo * 0.76 + asa_bin * 0.68 + validCci * 0.60 + binPostICU * 0.56 +
+                        validOpDur * 0.53 + binHypoxia * 0.51 + validPreWait * 0.49 + validBloodLoss * 0.47 +
+                        hypernatremia * 0.39 + hb_flag * 0.38 + alb_flag * 0.31 + binTransfusion * 0.22;
+            if (total < 0) total = 0;
+            var prob = total / MAX_TOTAL;
+            if (prob > 1) prob = 1;
+            var percent = (prob * 100).toFixed(2);
+            var levelText = "";
+            var color = "";
+            if (prob < 0.2) { levelText = "🔵 低风险"; color = "#1f8a4c"; }
+            else if (prob < 0.4) { levelText = "🟠 中风险"; color = "#e67e22"; }
+            else { levelText = "🔴 高风险"; color = "#c0392b"; }
+            var detailHtml = "<div class=\"detail-status\">✅ 已根据当前输入计算风险分数。</div>";
+            resultDiv.innerHTML = 
+                "<div class=\"prob\" style=\"color:" + color + "\">📈 POD预测概率：" + percent + "%</div>" +
+                "<div class=\"level\" style=\"color:" + color + "\">⚠️ 风险分级：" + levelText + "</div>" +
+                detailHtml +
+                "<div class=\"note\">📚 仅供临床科研参考，不能替代医师判断。</div>";
+        }
+        if (calcBtn) {
+            calcBtn.onclick = function(e) {
+                e.preventDefault();
+                var ageVal = parseFloat(document.getElementById("age").value);
+                if (isNaN(ageVal) || ageVal < 0) {
+                    resultDiv.innerHTML = "<div class=\"note\" style=\"background:#fff0f0; color:#a33;\">⚠️ 年龄无效，请填写有效数值。计算仍基于当前输入进行。</div>";
+                }
+                computeRisk();
+            };
+        }
+        if (window.addEventListener) {
+            window.addEventListener("DOMContentLoaded", function() { computeRisk(); });
+        } else {
+            window.attachEvent("onload", function() { computeRisk(); });
+        }
+    })();
+</script>
+</body>
+</html>
